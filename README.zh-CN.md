@@ -11,195 +11,30 @@
 
 <h1>DataSynth</h1>
 
-<h3>LLM 驱动的合成数据生成引擎<br/>LLM-Powered Synthetic Dataset Generation</h3>
+<h3>LLM 驱动的合成数据生成引擎</h3>
 
 <p><strong>智能模板 · 并发生成 · Schema 验证 · 成本精算</strong><br/>
-<em>种子驱动的合成数据引擎——自动模板检测、并发生成、Schema 验证、精确成本估算</em></p>
+<em>从少量种子数据出发，自动识别模板、并发批量生成、校验 Schema 并估算成本</em></p>
 
+[![CI](https://github.com/knowlyr/data-synth/actions/workflows/ci.yml/badge.svg)](https://github.com/knowlyr/data-synth/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/knowlyr-datasynth?color=blue)](https://pypi.org/project/knowlyr-datasynth/)
 [![Downloads](https://img.shields.io/pypi/dm/knowlyr-datasynth?color=green)](https://pypi.org/project/knowlyr-datasynth/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 <br/>
-[![MCP Tools](https://img.shields.io/badge/MCP_Tools-9-purple.svg)](#mcp-服务器-mcp-server)
-[![Data Types](https://img.shields.io/badge/Data_Types-3_auto--detected-orange.svg)](#核心创新-key-innovations)
-[![Providers](https://img.shields.io/badge/Providers-Anthropic%20·%20OpenAI-red.svg)](#核心创新-key-innovations)
+[![MCP Tools](https://img.shields.io/badge/MCP_Tools-9-purple.svg)](#mcp-服务器)
+[![Data Types](https://img.shields.io/badge/Data_Types-3_auto--detected-orange.svg)](#核心创新)
+[![Providers](https://img.shields.io/badge/Providers-Anthropic%20·%20OpenAI-red.svg)](#核心创新)
 
-[官网介绍](https://knowlyr.com/opensource/data-synth.html) · [摘要](#摘要-abstract) · [问题陈述](#问题陈述-problem-statement) · [形式化框架](#形式化框架-formal-framework) · [架构](#架构-architecture) · [核心创新](#核心创新-key-innovations) · [快速开始](#快速开始-quick-start) · [MCP 服务器](#mcp-服务器-mcp-server) · [生态系统](#生态系统-ecosystem) · [参考文献](#参考文献-references)
+[官网介绍](https://knowlyr.com/opensource/data-synth.html) · [安装](#安装) · [快速开始](#快速开始) · [核心创新](#核心创新) · [MCP 服务器](#mcp-服务器) · [架构](#架构) · [形式化框架](#形式化框架) · [生态系统](#生态系统) · [参考文献](#参考文献)
 
 </div>
 
 ---
 
-## 摘要 / Abstract
+**DataSynth**（`knowlyr-datasynth`）是种子驱动的合成数据生成工具，从少量种子样本（约 50 条）出发，自动识别数据类型（指令-回复、偏好对、多轮对话），通过并发批量调用 LLM、Schema 约束校验与跨批次去重生产训练数据，支持断点续跑（`--resume`）与运行前成本估算（`--dry-run`）。
 
-高质量训练数据是 LLM 性能的关键瓶颈。人工标注成本高（$0.1–$10/条）、速度慢（100 条/天）、一致性差（标注员理解差异），而简单的 LLM 批量调用又缺少质量保证——重复样本、违反 Schema 约束、分布偏斜等问题无法自动检测。
-
-DataSynth 提出**种子驱动的合成数据生成框架** (seed-driven synthetic generation)：从少量种子数据（50 条）出发，通过**智能模板选择** (auto-detected templates) 匹配最佳 Prompt 策略，**并发批量生成** + **Schema 验证** + **跨批次去重**，以 $0.001–$0.01/条的成本生产高质量训练数据。系统实现「**种子 → 模板 → 生成 → 验证 → 去重 → 统计**」的完整管线，支持增量续跑和后置钩子自动触发质检。
-
-> **DataSynth** implements a seed-driven synthetic data generation framework. The system auto-detects data types (instruction-response / preference pairs / multi-turn dialogue), selects specialized prompt templates, generates data via concurrent LLM calls (Anthropic / OpenAI), validates against Schema constraints (type / range / enum / length), deduplicates across batches, and provides precise cost estimation based on per-model pricing. Supports incremental resume, retry with temperature escalation, and post-generation hooks.
-
----
-
-## 问题陈述 / Problem Statement
-
-合成数据生产面临三个根本性挑战：
-
-| 根本性问题 | 形式化定义 | 现有方案局限 | DataSynth 的方法 |
-|:---|:---|:---|:---|
-| **成本-规模矛盾**<br/>Cost-Scale Dilemma | 人工标注成本 $c_h \gg c_{llm}$，但 LLM 生成缺少质量保证 | 简单批量调用无验证，"量大质低" | Schema 验证 + 去重 + 重试温度递增，成本降至 $0.001–$0.01/条 |
-| **模板盲选**<br/>Template Blindness | 指令-回复、偏好对、多轮对话需要不同的生成策略 | 通用 Prompt 生成所有类型，质量低 | 自动检测数据类型，选用专用 Prompt 模板 |
-| **生成断裂**<br/>Generation Fragmentation | 大批量生成中断后需从头重来，已有结果浪费 | 无增量续跑，重复消耗 API 和成本 | 增量续跑 (`--resume`) + 并发批量 + 后置钩子自动质检 |
-
-> DataSynth 不是通用 LLM 调用工具。它是 **LLM 训练数据的生产线**——从种子数据到大规模合成数据的端到端管线，质量可验证、成本可预估、流程可恢复。
-
----
-
-## 形式化框架 / Formal Framework
-
-### 生成模型 / Generation Model
-
-合成数据生成形式化为映射函数：
-
-$$G: (\mathcal{S}, \mathcal{T}, \theta) \to D'$$
-
-其中 $\mathcal{S} = \{s_1, \ldots, s_k\}$ 为种子数据集（$k \approx 50$），$\mathcal{T}$ 为模板函数（由数据类型自动选择），$\theta = (\text{model}, \text{temperature}, \text{max\_tokens})$ 为生成参数，$D'$ 为合成数据集。
-
-### 质量-多样性权衡 / Quality-Diversity Trade-off
-
-合成数据需要同时满足质量和多样性：
-
-$$\max_\theta \;\mathbb{E}_{d \sim D'}[Q(d)] \quad \text{s.t.} \quad H(D') \geq H_{\min}$$
-
-其中 $Q(d)$ 为样本质量（Schema 合规性），$H(D')$ 为数据集熵（多样性度量）。
-
-**Schema 验证**确保质量：类型检查 + 约束校验（range / enum / length），不合规样本自动过滤。
-
-**温度递增**确保多样性：重试时 $\theta_{\text{temp}} \leftarrow \theta_{\text{temp}} + 0.05$，逐步增加生成多样性。
-
-### 去重 / Deduplication
-
-精确匹配去重（种子集 + 跨批次），避免重复数据稀释多样性：
-
-$$D'_{\text{final}} = \{d \in D' : d \notin \mathcal{S} \;\land\; \forall d' \in D'_{\text{prev}}, d \neq d'\}$$
-
-### 成本模型 / Cost Model
-
-精确成本估算基于模型实际定价：
-
-$$\text{Cost}(D') = \sum_{d \in D'} (t_{\text{in}}(d) \cdot p_{\text{in}} + t_{\text{out}}(d) \cdot p_{\text{out}})$$
-
-其中 $t_{\text{in}}, t_{\text{out}}$ 为输入/输出 token 数，$p_{\text{in}}, p_{\text{out}}$ 为对应模型的每 token 单价。
-
----
-
-## 架构 / Architecture
-
-```mermaid
-graph LR
-    Seed["种子数据<br/>(~50 条样本)"] --> Detect["类型检测器<br/>自动检测"]
-    Detect --> Template["模板<br/>专用 Prompt"]
-    Template --> Gen["生成器<br/>并发批量"]
-    Gen --> Val["验证器<br/>Schema 约束"]
-    Val --> Dedup["去重器<br/>种子集 + 跨批次"]
-    Dedup --> Stats["统计<br/>分布报告"]
-    Stats --> Hook["后置钩子<br/>（可选）"]
-
-    style Gen fill:#0969da,color:#fff,stroke:#0969da
-    style Val fill:#8b5cf6,color:#fff,stroke:#8b5cf6
-    style Dedup fill:#2da44e,color:#fff,stroke:#2da44e
-    style Seed fill:#1a1a2e,color:#e0e0e0,stroke:#444
-    style Detect fill:#1a1a2e,color:#e0e0e0,stroke:#444
-    style Template fill:#1a1a2e,color:#e0e0e0,stroke:#444
-    style Stats fill:#1a1a2e,color:#e0e0e0,stroke:#444
-    style Hook fill:#1a1a2e,color:#e0e0e0,stroke:#444
-```
-
----
-
-## 核心创新 / Key Innovations
-
-### 1. 自动数据类型模板 / Auto-Detected Data Type Templates
-
-根据 Schema 字段名自动检测数据类型，选用专用 Prompt 模板：
-
-| 字段特征 | 检测为 | 专用模板 |
-|:---|:---|:---|
-| `instruction` + `response` | `instruction_response` | 指令-回复生成 |
-| `prompt` + `chosen` + `rejected` | `preference` | 偏好对比数据（DPO/RLHF） |
-| `conversation` | `multi_turn` | 多轮对话生成 |
-
-也可手动指定：`--data-type preference`
-
-### 2. 并发生成与增量续跑 / Concurrent Generation with Incremental Resume
-
-多批次并行调用 LLM（线程安全去重），中断后从已有输出继续：
-
-```bash
-# 并发 3 批次
-knowlyr-datasynth generate ./output/ -n 1000 --concurrency 3
-
-# 中断后续跑（自动跳过已有数据）
-knowlyr-datasynth generate ./output/ -n 1000 --resume
-```
-
-**重试策略**：自动重试 + 温度递增，兼顾容错和多样性：
-
-```bash
-knowlyr-datasynth generate ... --max-retries 5 --retry-delay 3 --temperature 0.4
-```
-
-### 3. Schema 验证与去重 / Schema Validation and Deduplication
-
-生成的数据自动校验，不合规样本被过滤：
-
-- **类型检查**: `text` / `int` / `float` / `bool` / `list`
-- **约束检查**: `range`（数值范围）、`enum`（枚举值）、`min_length` / `max_length`
-- **精确去重**: 种子集 + 跨批次，避免重复数据
-
-### 4. 精确成本估算 / Precise Cost Estimation
-
-按模型实际定价计算成本，`--dry-run` 先估再生：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 --dry-run
-```
-
-<details>
-<summary>模型定价表</summary>
-
-| 模型 | 输入 ($/1K tokens) | 输出 ($/1K tokens) |
-|:---|:---|:---|
-| Claude Opus | $0.015 | $0.075 |
-| Claude Sonnet | $0.003 | $0.015 |
-| Claude Haiku | $0.00025 | $0.00125 |
-| GPT-4o | $0.0025 | $0.01 |
-| GPT-4o Mini | $0.00015 | $0.0006 |
-
-</details>
-
-### 5. 后置钩子 / Post-Generation Hooks
-
-生成完成后自动触发下游命令（如质检）：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 \
-  --post-hook "knowlyr-datacheck validate {analysis_dir}"
-```
-
-支持变量: `{analysis_dir}` `{output_path}` `{count}`
-
-### 6. 分布统计 / Distribution Statistics
-
-`--stats` 输出字段分布统计报告 (`synthetic.stats.json`)：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 --stats
-```
-
----
-
-## 快速开始 / Quick Start
+## 安装
 
 ```bash
 pip install knowlyr-datasynth
@@ -218,7 +53,9 @@ pip install knowlyr-datasynth[all]        # 全部功能
 
 </details>
 
-### API 模式 / API Mode
+## 快速开始
+
+### API 模式
 
 ```bash
 export ANTHROPIC_API_KEY=your_key
@@ -229,14 +66,14 @@ knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 100
 # 并发 + JSONL 输出
 knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --concurrency 3 --format jsonl
 
-# 估算成本
+# 估算成本（不发起 API 调用）
 knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --dry-run
 ```
 
-### 交互模式 / Interactive Mode（无需 API key）
+### 交互模式（无需 API Key）
 
 ```bash
-# 生成 Prompt，在 Claude Code 中手动调用
+# 生成 Prompt，在 Claude Code 等工具中手动调用
 knowlyr-datasynth prepare ./analysis_output/my_dataset/ -n 10
 ```
 
@@ -282,7 +119,76 @@ knowlyr-datasynth generate ./output/ --config datasynth.config.json
 
 ---
 
-## MCP 服务器 / MCP Server
+## 核心创新
+
+### 1. 自动数据类型模板
+
+根据 Schema 字段名自动检测数据类型，选用专用 Prompt 模板：
+
+| 字段特征 | 检测为 | 专用模板 |
+|:---|:---|:---|
+| `instruction` + `response` | `instruction_response` | 指令-回复生成 |
+| `prompt` + `chosen` + `rejected` | `preference` | 偏好对比数据（DPO/RLHF） |
+| `conversation` | `multi_turn` | 多轮对话生成 |
+
+也可手动指定：`--data-type preference`。
+
+### 2. 并发生成与增量续跑
+
+多批次并行调用 LLM（线程安全去重），中断后从已有输出继续：
+
+```bash
+# 并发 3 批次
+knowlyr-datasynth generate ./output/ -n 1000 --concurrency 3
+
+# 中断后续跑（自动跳过已有数据）
+knowlyr-datasynth generate ./output/ -n 1000 --resume
+
+# 自动重试 + 温度递增，兼顾容错和多样性
+knowlyr-datasynth generate ./output/ -n 1000 --max-retries 5 --retry-delay 3 --temperature 0.4
+```
+
+### 3. Schema 验证与去重
+
+生成的数据自动校验，不合规样本被过滤：
+- **类型检查**：`text` / `int` / `float` / `bool` / `list`
+- **约束检查**：`range`（数值范围）、`enum`（枚举值）、`min_length` / `max_length`
+- **精确去重**：种子集 + 跨批次，避免重复数据
+
+### 4. 精确成本估算
+
+按模型实际定价计算成本，`--dry-run` 先估再生：
+
+```bash
+knowlyr-datasynth generate ./output/ -n 1000 --dry-run
+```
+
+<details>
+<summary>模型定价表</summary>
+
+| 模型 | 输入 ($/1K tokens) | 输出 ($/1K tokens) |
+|:---|:---|:---|
+| Claude Opus | $0.015 | $0.075 |
+| Claude Sonnet | $0.003 | $0.015 |
+| Claude Haiku | $0.00025 | $0.00125 |
+| GPT-4o | $0.0025 | $0.01 |
+| GPT-4o Mini | $0.00015 | $0.0006 |
+
+</details>
+
+### 5. 后置钩子与分布统计
+
+生成完成后自动触发下游命令（支持 `{analysis_dir}` `{output_path}` `{count}` 变量），并可通过 `--stats` 输出字段分布报告（`synthetic.stats.json`）：
+
+```bash
+knowlyr-datasynth generate ./output/ -n 1000 \
+  --post-hook "knowlyr-datacheck validate {analysis_dir}" \
+  --stats
+```
+
+---
+
+## MCP 服务器
 
 ```json
 {
@@ -295,11 +201,11 @@ knowlyr-datasynth generate ./output/ --config datasynth.config.json
 }
 ```
 
-9 个 MCP 工具覆盖完整的合成数据工作流。
+提供 9 个 MCP 工具，覆盖 Prompt 准备、批量合成、成本估算与数据验证工作流。
 
 ---
 
-## CLI 参考 / CLI Reference
+## CLI 参考
 
 <details>
 <summary>完整命令列表</summary>
@@ -322,7 +228,75 @@ knowlyr-datasynth generate ./output/ --config datasynth.config.json
 
 ---
 
-## 生态系统 / Ecosystem
+## 架构
+
+```mermaid
+graph LR
+    Seed["种子数据<br/>(~50 条样本)"] --> Detect["类型检测器<br/>自动检测"]
+    Detect --> Template["模板<br/>专用 Prompt"]
+    Template --> Gen["生成器<br/>并发批量"]
+    Gen --> Val["验证器<br/>Schema 约束"]
+    Val --> Dedup["去重器<br/>种子集 + 跨批次"]
+    Dedup --> Stats["统计<br/>分布报告"]
+    Stats --> Hook["后置钩子<br/>（可选）"]
+
+    style Gen fill:#0969da,color:#fff,stroke:#0969da
+    style Val fill:#8b5cf6,color:#fff,stroke:#8b5cf6
+    style Dedup fill:#2da44e,color:#fff,stroke:#2da44e
+    style Seed fill:#1a1a2e,color:#e0e0e0,stroke:#444
+    style Detect fill:#1a1a2e,color:#e0e0e0,stroke:#444
+    style Template fill:#1a1a2e,color:#e0e0e0,stroke:#444
+    style Stats fill:#1a1a2e,color:#e0e0e0,stroke:#444
+    style Hook fill:#1a1a2e,color:#e0e0e0,stroke:#444
+```
+
+---
+
+## 问题陈述
+
+合成数据生产面临三个常见瓶颈：
+
+| 根本性问题 | 形式化定义 | 现有方案局限 | DataSynth 的方法 |
+|:---|:---|:---|:---|
+| **成本-规模矛盾** | 人工标注成本 $c_h \gg c_{llm}$，但 LLM 生成缺少质量保证 | 简单批量调用无验证，容易量大质低 | Schema 验证 + 去重 + 重试温度递增，成本降至 $0.001–$0.01/条 |
+| **模板盲选** | 指令-回复、偏好对、多轮对话需要不同的生成策略 | 通用 Prompt 生成所有类型，质量受限 | 自动检测数据类型，选用专用 Prompt 模板 |
+| **生成断裂** | 大批量生成中断后需从头重来，已有结果浪费 | 无增量续跑，重复消耗 API 和成本 | 增量续跑 (`--resume`) + 并发批量 + 后置钩子自动质检 |
+
+> DataSynth 不是通用 LLM 调用工具，而是 **LLM 训练数据的生产线**——从种子数据到合成数据的端到端管线，质量可验证、成本可预估、流程可恢复。
+
+---
+
+## 形式化框架
+
+### 生成模型
+
+合成数据生成形式化为映射函数：
+
+$$G: (\mathcal{S}, \mathcal{T}, \theta) \to D'$$
+
+其中 $\mathcal{S} = \{s_1, \ldots, s_k\}$ 为种子数据集（$k \approx 50$），$\mathcal{T}$ 为模板函数（由数据类型自动选择），$\theta = (\text{model}, \text{temperature}, \text{max\_tokens})$ 为生成参数，$D'$ 为合成数据集。
+
+### 质量-多样性权衡
+
+$$\max_\theta \;\mathbb{E}_{d \sim D'}[Q(d)] \quad \text{s.t.} \quad H(D') \geq H_{\min}$$
+
+其中 $Q(d)$ 为样本质量（Schema 合规性），$H(D')$ 为数据集熵（多样性度量）。Schema 验证过滤不合规样本，重试时 $\theta_{\text{temp}} \leftarrow \theta_{\text{temp}} + 0.05$ 逐步提升生成多样性。
+
+### 去重
+
+精确匹配去重（种子集 + 跨批次）：
+
+$$D'_{\text{final}} = \{d \in D' : d \notin \mathcal{S} \;\land\; \forall d' \in D'_{\text{prev}}, d \neq d'\}$$
+
+### 成本模型
+
+$$\text{Cost}(D') = \sum_{d \in D'} (t_{\text{in}}(d) \cdot p_{\text{in}} + t_{\text{out}}(d) \cdot p_{\text{out}})$$
+
+其中 $t_{\text{in}}, t_{\text{out}}$ 为输入/输出 token 数，$p_{\text{in}}, p_{\text{out}}$ 为对应模型的每 token 单价。
+
+---
+
+## 生态系统
 
 <details>
 <summary>架构图</summary>
@@ -370,20 +344,20 @@ graph LR
 
 ---
 
-## 开发 / Development
+## 开发
 
 ```bash
 git clone https://github.com/knowlyr/data-synth.git
 cd data-synth
-pip install -e ".[all,dev]"
+pip install -e ".[dev,mcp]" "mcp>=1.0,<2.0"
 pytest
 ```
 
-**CI**：GitHub Actions，Python 3.10+。Tag push 自动发布 PyPI + GitHub Release。
+CI 通过 GitHub Actions 在 Python 3.10–3.13 上自动运行测试；Tag 推送后自动发布 PyPI 与 GitHub Release。
 
 ---
 
-## 参考文献 / References
+## 参考文献
 
 - **Self-Instruct** — Wang, Y. et al., 2023. *Self-Instruct: Aligning LM with Self-Generated Instructions.* [arXiv:2212.10560](https://arxiv.org/abs/2212.10560) — 自指令生成方法
 - **Alpaca** — Taori, R. et al., 2023. *Stanford Alpaca: An Instruction-following LLaMA Model.* — 种子数据驱动的合成指令生成
@@ -393,7 +367,7 @@ pytest
 
 ---
 
-## 许可证 / License
+## 许可证
 
 [MIT](LICENSE)
 
