@@ -12,9 +12,9 @@
 
 <p><em>Seed-to-scale synthetic data engine with auto-detected templates, concurrent generation, schema validation, and precise cost estimation</em></p>
 
-<a href="https://github.com/liuxiaotong/data-synth">GitHub</a> ·
-<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a> ·
-<a href="https://knowlyr.com">knowlyr.com</a>
+<a href="https://knowlyr.com/en/opensource/data-synth.html">Project Page</a> ·
+<a href="https://github.com/knowlyr/data-synth">GitHub</a> ·
+<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a>
 
 </div>
 
@@ -86,7 +86,7 @@ graph LR
 
 ## Ecosystem
 
-DataSynth is part of the **knowlyr** data infrastructure:
+DataSynth is part of the **Knowlyr** data infrastructure:
 
 | Layer | Project | Role |
 |:---|:---|:---|
@@ -99,9 +99,10 @@ DataSynth is part of the **knowlyr** data infrastructure:
 
 <div align="center">
 <br/>
-<a href="https://github.com/liuxiaotong/data-synth">GitHub</a> ·
-<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a> ·
-<a href="https://knowlyr.com">knowlyr.com</a>
+<a href="https://knowlyr.com/en/opensource/data-synth.html">Project Page</a> ·
+<a href="https://github.com/knowlyr/data-synth">GitHub</a> ·
+<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a>
 <br/><br/>
-<sub><a href="https://github.com/liuxiaotong">knowlyr</a> -- LLM-powered synthetic dataset generation with quality-diversity optimization</sub>
+<sub>DataSynth — LLM-powered synthetic dataset generation with quality-diversity optimization</sub><br/>
+<sub>Built by <a href="https://github.com/knowlyr">Knowlyr（集识光年）</a> · <a href="https://knowlyr.com">knowlyr.com</a> · <a href="https://knowlyrlab.com">Seven Eighths Lab</a></sub>
 </div>

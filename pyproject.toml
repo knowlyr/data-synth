@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    { name = "Liu Kai", email = "mrliukai@gmail.com" }
+    { name = "Knowlyr" }
 ]
 keywords = ["synthetic-data", "data-generation", "data-synthesis", "llm", "machine-learning", "training-data", "ai"]
 classifiers = [
@@ -45,10 +45,10 @@ knowlyr-datasynth = "datasynth.cli:main"
 knowlyr-datasynth = "datasynth.mcp_server:serve"
 
 [project.urls]
-Homepage = "https://github.com/liuxiaotong/data-synth"
-Documentation = "https://github.com/liuxiaotong/data-synth#readme"
-Repository = "https://github.com/liuxiaotong/data-synth"
-Issues = "https://github.com/liuxiaotong/data-synth/issues"
+Homepage = "https://knowlyr.com/opensource/data-synth.html"
+Documentation = "https://github.com/knowlyr/data-synth#readme"
+Repository = "https://github.com/knowlyr/data-synth"
+Issues = "https://github.com/knowlyr/data-synth/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/datasynth"]
