@@ -1,18 +1,21 @@
+<div align="right">
+
+**English** | [中文](README.zh-CN.md)
+
+</div>
+
 <div align="center">
-
-> **English** | [中文](README.zh-CN.md)
-
 
 <img src="assets/icon.png" width="128" alt="data-synth icon">
 <br/>
 
 <h1>DataSynth</h1>
 
-<h3>LLM-Powered Synthetic Dataset Generation<br/>with Quality-Diversity Optimization</h3>
+<h3>LLM-Powered Synthetic Dataset Generation with Quality-Diversity Optimization</h3>
 
-<p><strong>LLM 驱动的合成数据生成引擎 — 智能模板 · 并发生成 · Schema 验证 · 成本精算</strong><br/>
-<em>Seed-to-scale synthetic data engine with auto-detected templates, concurrent generation, schema validation, and precise cost estimation</em></p>
+<p><em>Seed-to-scale synthetic data engine with auto-detected templates, concurrent generation, schema validation, and cost estimation.</em></p>
 
+[![CI](https://github.com/knowlyr/data-synth/actions/workflows/ci.yml/badge.svg)](https://github.com/knowlyr/data-synth/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/knowlyr-datasynth?color=blue)](https://pypi.org/project/knowlyr-datasynth/)
 [![Downloads](https://img.shields.io/pypi/dm/knowlyr-datasynth?color=green)](https://pypi.org/project/knowlyr-datasynth/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -22,71 +25,207 @@
 [![Data Types](https://img.shields.io/badge/Data_Types-3_auto--detected-orange.svg)](#key-innovations)
 [![Providers](https://img.shields.io/badge/Providers-Anthropic%20·%20OpenAI-red.svg)](#key-innovations)
 
-[Project Page](https://knowlyr.com/en/opensource/data-synth.html) · [Abstract](#abstract) · [Problem Statement](#problem-statement) · [Formal Framework](#formal-framework) · [Architecture](#architecture) · [Key Innovations](#key-innovations) · [Quick Start](#quick-start) · [MCP Server](#mcp-server) · [Ecosystem](#ecosystem) · [References](#references)
+[Project Page](https://knowlyr.com/en/opensource/data-synth.html) · [Installation](#installation) · [Quick Start](#quick-start) · [Key Innovations](#key-innovations) · [MCP Server](#mcp-server) · [Architecture](#architecture) · [Formal Framework](#formal-framework) · [Ecosystem](#ecosystem) · [References](#references)
 
 </div>
 
 ---
 
-## Abstract
+**DataSynth** (`knowlyr-datasynth`) generates synthetic LLM training datasets from small seed sets (~50 samples). It auto-detects data types (instruction-response, preference pairs, multi-turn dialogue), runs concurrent batched LLM generation with schema validation and cross-batch deduplication, supports incremental `--resume`, and estimates exact per-model token cost before running.
 
-高质量训练数据是 LLM 性能的关键瓶颈。人工标注成本高（$0.1–$10/条）、速度慢（100 条/天）、一致性差（标注员理解差异），而简单的 LLM 批量调用又缺少质量保证——重复样本、违反 Schema 约束、分布偏斜等问题无法自动检测。
+## Installation
 
-DataSynth 提出**种子驱动的合成数据生成框架** (seed-driven synthetic generation)：从少量种子数据（50 条）出发，通过**智能模板选择** (auto-detected templates) 匹配最佳 Prompt 策略，**并发批量生成** + **Schema 验证** + **跨批次去重**，以 $0.001–$0.01/条的成本生产高质量训练数据。系统实现「**种子 → 模板 → 生成 → 验证 → 去重 → 统计**」的完整管线，支持增量续跑和后置钩子自动触发质检。
+```bash
+pip install knowlyr-datasynth
+```
 
-> **DataSynth** implements a seed-driven synthetic data generation framework. The system auto-detects data types (instruction-response / preference pairs / multi-turn dialogue), selects specialized prompt templates, generates data via concurrent LLM calls (Anthropic / OpenAI), validates against Schema constraints (type / range / enum / length), deduplicates across batches, and provides precise cost estimation based on per-model pricing. Supports incremental resume, retry with temperature escalation, and post-generation hooks.
+<details>
+<summary>Optional dependencies</summary>
+
+```bash
+pip install knowlyr-datasynth[anthropic]  # Anthropic Claude
+pip install knowlyr-datasynth[openai]     # OpenAI GPT
+pip install knowlyr-datasynth[llm]        # Both Anthropic and OpenAI
+pip install knowlyr-datasynth[mcp]        # MCP server
+pip install knowlyr-datasynth[all]        # All extras
+```
+
+</details>
+
+## Quick Start
+
+### API Mode
+
+```bash
+export ANTHROPIC_API_KEY=your_key
+
+# Generate from a DataRecipe analysis directory
+knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 100
+
+# Concurrent generation with JSONL output
+knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --concurrency 3 --format jsonl
+
+# Estimate token cost without making API calls
+knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --dry-run
+```
+
+### Interactive Mode (No API Key Required)
+
+```bash
+# Prepare prompts to run manually inside Claude Code or any AI IDE
+knowlyr-datasynth prepare ./analysis_output/my_dataset/ -n 10
+```
+
+<details>
+<summary>Python SDK</summary>
+
+```python
+from datasynth import SynthEngine
+
+engine = SynthEngine(model="claude-sonnet-4-20250514")
+result = engine.generate(
+    analysis_dir="./analysis_output/my_dataset/",
+    target_count=100,
+    concurrency=3,
+)
+print(f"Generated: {result.generated_count}")
+print(f"Deduped: {result.dedup_count}")
+print(f"Cost: ${result.cost_usd:.4f}")
+```
+
+</details>
+
+<details>
+<summary>Configuration File</summary>
+
+```bash
+knowlyr-datasynth init    # Generate a template config file
+knowlyr-datasynth generate ./output/ --config datasynth.config.json
+```
+
+```json
+{
+  "target_count": 1000,
+  "model": "claude-sonnet-4-20250514",
+  "temperature": 0.8,
+  "batch_size": 5,
+  "concurrency": 3,
+  "data_type": "auto"
+}
+```
+
+</details>
 
 ---
 
-## Problem Statement
+## Key Innovations
 
-合成数据生产面临三个根本性挑战：
+### 1. Auto-Detected Data Type Templates
 
-| 根本性问题 | 形式化定义 | 现有方案局限 | DataSynth 的方法 |
-|:---|:---|:---|:---|
-| **成本-规模矛盾**<br/>Cost-Scale Dilemma | 人工标注成本 $c_h \gg c_{llm}$，但 LLM 生成缺少质量保证 | 简单批量调用无验证，"量大质低" | Schema 验证 + 去重 + 重试温度递增，成本降至 $0.001–$0.01/条 |
-| **模板盲选**<br/>Template Blindness | 指令-回复、偏好对、多轮对话需要不同的生成策略 | 通用 Prompt 生成所有类型，质量低 | 自动检测数据类型，选用专用 Prompt 模板 |
-| **生成断裂**<br/>Generation Fragmentation | 大批量生成中断后需从头重来，已有结果浪费 | 无增量续跑，重复消耗 API 和成本 | 增量续跑 (`--resume`) + 并发批量 + 后置钩子自动质检 |
+Inspects schema field names to select a dedicated generation prompt template:
 
-> DataSynth 不是通用 LLM 调用工具。它是 **LLM 训练数据的生产线**——从种子数据到大规模合成数据的端到端管线，质量可验证、成本可预估、流程可恢复。
+| Field Signature | Detected Type | Prompt Template |
+|:---|:---|:---|
+| `instruction` + `response` | `instruction_response` | Instruction-response generation |
+| `prompt` + `chosen` + `rejected` | `preference` | Preference pairs (DPO / RLHF) |
+| `conversation` | `multi_turn` | Multi-turn dialogue generation |
+
+Override manually with `--data-type preference`.
+
+### 2. Concurrent Generation with Incremental Resume
+
+Runs multiple LLM batches in parallel with thread-safe deduplication, and resumes cleanly after interruption:
+
+```bash
+# Run 3 batches concurrently
+knowlyr-datasynth generate ./output/ -n 1000 --concurrency 3
+
+# Resume an interrupted run (skips existing samples)
+knowlyr-datasynth generate ./output/ -n 1000 --resume
+
+# Retries with automatic temperature escalation
+knowlyr-datasynth generate ./output/ -n 1000 --max-retries 5 --retry-delay 3 --temperature 0.4
+```
+
+### 3. Schema Validation and Deduplication
+
+Every generated record is checked before writing:
+- **Type checks**: `text` / `int` / `float` / `bool` / `list`
+- **Constraint checks**: `range`, `enum`, `min_length` / `max_length`
+- **Exact deduplication**: Against both seed records and previously generated batches
+
+### 4. Precise Cost Estimation
+
+Estimates cost from per-model input/output pricing via `--dry-run`:
+
+```bash
+knowlyr-datasynth generate ./output/ -n 1000 --dry-run
+```
+
+<details>
+<summary>Built-in model pricing table</summary>
+
+| Model | Input ($/1K tokens) | Output ($/1K tokens) |
+|:---|:---|:---|
+| Claude Opus | $0.015 | $0.075 |
+| Claude Sonnet | $0.003 | $0.015 |
+| Claude Haiku | $0.00025 | $0.00125 |
+| GPT-4o | $0.0025 | $0.01 |
+| GPT-4o Mini | $0.00015 | $0.0006 |
+
+</details>
+
+### 5. Post-Generation Hooks &amp; Distribution Statistics
+
+Trigger downstream tools automatically after generation (supports `{analysis_dir}`, `{output_path}`, `{count}`):
+
+```bash
+knowlyr-datasynth generate ./output/ -n 1000 \
+  --post-hook "knowlyr-datacheck validate {analysis_dir}" \
+  --stats
+```
+
+`--stats` writes a field distribution report to `synthetic.stats.json`.
 
 ---
 
-## Formal Framework
+## MCP Server
 
-### Generation Model
+```json
+{
+  "mcpServers": {
+    "knowlyr-datasynth": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/data-synth", "run", "python", "-m", "datasynth.mcp_server"]
+    }
+  }
+}
+```
 
-合成数据生成形式化为映射函数：
+Exposes 9 MCP tools covering prompt preparation, synthesis, cost estimation, and validation.
 
-$$G: (\mathcal{S}, \mathcal{T}, \theta) \to D'$$
+---
 
-其中 $\mathcal{S} = \{s_1, \ldots, s_k\}$ 为种子数据集（$k \approx 50$），$\mathcal{T}$ 为模板函数（由数据类型自动选择），$\theta = (\text{model}, \text{temperature}, \text{max\_tokens})$ 为生成参数，$D'$ 为合成数据集。
+## CLI Reference
 
-### Quality-Diversity Trade-off
+<details>
+<summary>Full CLI command list</summary>
 
-合成数据需要同时满足质量和多样性：
+| Command | Description |
+|:---|:---|
+| `knowlyr-datasynth generate <dir> -n <count>` | Generate synthetic data |
+| `knowlyr-datasynth generate ... --concurrency 3` | Concurrent batches |
+| `knowlyr-datasynth generate ... --resume` | Incremental resume |
+| `knowlyr-datasynth generate ... --dry-run` | Cost estimation only |
+| `knowlyr-datasynth generate ... --stats` | Export distribution statistics |
+| `knowlyr-datasynth generate ... --data-type preference` | Override data type |
+| `knowlyr-datasynth generate ... --post-hook "cmd"` | Post-generation shell hook |
+| `knowlyr-datasynth generate ... --config config.json` | Load JSON config |
+| `knowlyr-datasynth prepare <dir> -n <count>` | Generate prompts for interactive mode |
+| `knowlyr-datasynth validate <data> <schema>` | Validate dataset against schema |
+| `knowlyr-datasynth init` | Create template config file |
 
-$$\max_\theta \;\mathbb{E}_{d \sim D'}[Q(d)] \quad \text{s.t.} \quad H(D') \geq H_{\min}$$
-
-其中 $Q(d)$ 为样本质量（Schema 合规性），$H(D')$ 为数据集熵（多样性度量）。
-
-**Schema 验证**确保质量：类型检查 + 约束校验（range / enum / length），不合规样本自动过滤。
-
-**温度递增**确保多样性：重试时 $\theta_{\text{temp}} \leftarrow \theta_{\text{temp}} + 0.05$，逐步增加生成多样性。
-
-### Deduplication
-
-精确匹配去重（种子集 + 跨批次），避免重复数据稀释多样性：
-
-$$D'_{\text{final}} = \{d \in D' : d \notin \mathcal{S} \;\land\; \forall d' \in D'_{\text{prev}}, d \neq d'\}$$
-
-### Cost Model
-
-精确成本估算基于模型实际定价：
-
-$$\text{Cost}(D') = \sum_{d \in D'} (t_{\text{in}}(d) \cdot p_{\text{in}} + t_{\text{out}}(d) \cdot p_{\text{out}})$$
-
-其中 $t_{\text{in}}, t_{\text{out}}$ 为输入/输出 token 数，$p_{\text{in}}, p_{\text{out}}$ 为对应模型的每 token 单价。
+</details>
 
 ---
 
@@ -114,208 +253,47 @@ graph LR
 
 ---
 
-## Key Innovations
+## Problem Statement
 
-### 1. Auto-Detected Data Type Templates
+Synthetic training data production runs into three recurring bottlenecks:
 
-根据 Schema 字段名自动检测数据类型，选用专用 Prompt 模板：
+| Core Problem | Formalization | Limitation of Ad-Hoc Scripts | DataSynth Approach |
+|:---|:---|:---|:---|
+| **Cost-Scale Dilemma** | Human labeling cost $c_h \gg c_{llm}$, while naive LLM loops lack quality controls | Bulk prompting without validation produces duplicates and invalid records | Schema validation + deduplication + retry temperature escalation at $0.001–$0.01/sample |
+| **Template Blindness** | Instruction-response, preference pairs, and multi-turn dialogues need different prompts | One generic prompt performs poorly across distinct schemas | Automatic data-type detection with specialized templates |
+| **Generation Fragmentation** | Interrupted long runs discard progress and waste API spend | No checkpointing or resume support | Incremental `--resume` + concurrent batches + post-generation validation hooks |
 
-| 字段特征 | 检测为 | 专用模板 |
-|:---|:---|:---|
-| `instruction` + `response` | `instruction_response` | 指令-回复生成 |
-| `prompt` + `chosen` + `rejected` | `preference` | 偏好对比数据（DPO/RLHF） |
-| `conversation` | `multi_turn` | 多轮对话生成 |
-
-也可手动指定：`--data-type preference`
-
-### 2. Concurrent Generation with Incremental Resume
-
-多批次并行调用 LLM（线程安全去重），中断后从已有输出继续：
-
-```bash
-# 并发 3 批次
-knowlyr-datasynth generate ./output/ -n 1000 --concurrency 3
-
-# 中断后续跑（自动跳过已有数据）
-knowlyr-datasynth generate ./output/ -n 1000 --resume
-```
-
-**重试策略**：自动重试 + 温度递增，兼顾容错和多样性：
-
-```bash
-knowlyr-datasynth generate ... --max-retries 5 --retry-delay 3 --temperature 0.4
-```
-
-### 3. Schema Validation and Deduplication
-
-生成的数据自动校验，不合规样本被过滤：
-
-- **类型检查**: `text` / `int` / `float` / `bool` / `list`
-- **约束检查**: `range`（数值范围）、`enum`（枚举值）、`min_length` / `max_length`
-- **精确去重**: 种子集 + 跨批次，避免重复数据
-
-### 4. Precise Cost Estimation
-
-按模型实际定价计算成本，`--dry-run` 先估再生：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 --dry-run
-```
-
-<details>
-<summary>模型定价表</summary>
-
-| 模型 | 输入 ($/1K tokens) | 输出 ($/1K tokens) |
-|:---|:---|:---|
-| Claude Opus | $0.015 | $0.075 |
-| Claude Sonnet | $0.003 | $0.015 |
-| Claude Haiku | $0.00025 | $0.00125 |
-| GPT-4o | $0.0025 | $0.01 |
-| GPT-4o Mini | $0.00015 | $0.0006 |
-
-</details>
-
-### 5. Post-Generation Hooks
-
-生成完成后自动触发下游命令（如质检）：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 \
-  --post-hook "knowlyr-datacheck validate {analysis_dir}"
-```
-
-支持变量: `{analysis_dir}` `{output_path}` `{count}`
-
-### 6. Distribution Statistics
-
-`--stats` 输出字段分布统计报告 (`synthetic.stats.json`)：
-
-```bash
-knowlyr-datasynth generate ./output/ -n 1000 --stats
-```
+> DataSynth is a production pipeline for LLM training data — from seed samples to validated synthetic datasets with predictable cost and resumable execution.
 
 ---
 
-## Quick Start
+## Formal Framework
 
-```bash
-pip install knowlyr-datasynth
-```
+### Generation Model
 
-<details>
-<summary>可选依赖</summary>
+Synthetic data generation is modeled as:
 
-```bash
-pip install knowlyr-datasynth[anthropic]  # Anthropic Claude
-pip install knowlyr-datasynth[openai]     # OpenAI GPT
-pip install knowlyr-datasynth[llm]        # 两者都装
-pip install knowlyr-datasynth[mcp]        # MCP 服务器
-pip install knowlyr-datasynth[all]        # 全部功能
-```
+$$G: (\mathcal{S}, \mathcal{T}, \theta) \to D'$$
 
-</details>
+where $\mathcal{S} = \{s_1, \ldots, s_k\}$ is the seed dataset ($k \approx 50$), $\mathcal{T}$ is the template function selected by data type, $\theta = (\text{model}, \text{temperature}, \text{max\_tokens})$ are generation parameters, and $D'$ is the synthesized dataset.
 
-### API Mode
+### Quality-Diversity Trade-off
 
-```bash
-export ANTHROPIC_API_KEY=your_key
+$$\max_\theta \;\mathbb{E}_{d \sim D'}[Q(d)] \quad \text{s.t.} \quad H(D') \geq H_{\min}$$
 
-# 从 DataRecipe 分析结果生成
-knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 100
+where $Q(d)$ measures schema compliance and $H(D')$ measures dataset diversity. Schema validation filters non-compliant outputs, while retries escalate temperature ($\theta_{\text{temp}} \leftarrow \theta_{\text{temp}} + 0.05$) to widen output diversity.
 
-# 并发 + JSONL 输出
-knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --concurrency 3 --format jsonl
+### Deduplication
 
-# 估算成本
-knowlyr-datasynth generate ./analysis_output/my_dataset/ -n 1000 --dry-run
-```
+Exact-match filtering against both seed examples and previous batches:
 
-### Interactive Mode (无需 API key)
+$$D'_{\text{final}} = \{d \in D' : d \notin \mathcal{S} \;\land\; \forall d' \in D'_{\text{prev}}, d \neq d'\}$$
 
-```bash
-# 生成 Prompt，在 Claude Code 中手动调用
-knowlyr-datasynth prepare ./analysis_output/my_dataset/ -n 10
-```
+### Cost Model
 
-<details>
-<summary>Python SDK</summary>
+$$\text{Cost}(D') = \sum_{d \in D'} (t_{\text{in}}(d) \cdot p_{\text{in}} + t_{\text{out}}(d) \cdot p_{\text{out}})$$
 
-```python
-from datasynth import SynthEngine
-
-engine = SynthEngine(model="claude-sonnet-4-20250514")
-result = engine.generate(
-    analysis_dir="./analysis_output/my_dataset/",
-    target_count=100,
-    concurrency=3,
-)
-print(f"Generated: {result.generated_count}")
-print(f"Deduped: {result.dedup_count}")
-print(f"Cost: ${result.cost_usd:.4f}")
-```
-
-</details>
-
-<details>
-<summary>配置文件</summary>
-
-```bash
-knowlyr-datasynth init    # 生成配置模板
-knowlyr-datasynth generate ./output/ --config datasynth.config.json
-```
-
-```json
-{
-  "target_count": 1000,
-  "model": "claude-sonnet-4-20250514",
-  "temperature": 0.8,
-  "batch_size": 5,
-  "concurrency": 3,
-  "data_type": "auto"
-}
-```
-
-</details>
-
----
-
-## MCP Server
-
-```json
-{
-  "mcpServers": {
-    "knowlyr-datasynth": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/data-synth", "run", "python", "-m", "datasynth.mcp_server"]
-    }
-  }
-}
-```
-
-9 个 MCP 工具覆盖完整的合成数据工作流。
-
----
-
-## CLI Reference
-
-<details>
-<summary>完整命令列表</summary>
-
-| 命令 | 功能 |
-|:---|:---|
-| `knowlyr-datasynth generate <dir> -n <count>` | 生成合成数据 |
-| `knowlyr-datasynth generate ... --concurrency 3` | 并发批次 |
-| `knowlyr-datasynth generate ... --resume` | 增量续跑 |
-| `knowlyr-datasynth generate ... --dry-run` | 成本估算 |
-| `knowlyr-datasynth generate ... --stats` | 分布统计 |
-| `knowlyr-datasynth generate ... --data-type preference` | 手动指定数据类型 |
-| `knowlyr-datasynth generate ... --post-hook "cmd"` | 后置钩子 |
-| `knowlyr-datasynth generate ... --config config.json` | 配置文件 |
-| `knowlyr-datasynth prepare <dir> -n <count>` | 交互模式 Prompt 生成 |
-| `knowlyr-datasynth validate <data> <schema>` | 数据验证 |
-| `knowlyr-datasynth init` | 生成配置模板 |
-
-</details>
+where $t_{\text{in}}, t_{\text{out}}$ are input/output token counts and $p_{\text{in}}, p_{\text{out}}$ are per-token model prices.
 
 ---
 
@@ -335,10 +313,10 @@ graph LR
     Crew["Crew<br/>Deliberation Engine"]
     Agent["Agent<br/>RL Framework"]
     ID["ID<br/>Identity Runtime"]
-    Crew -.->|能力定义| ID
-    ID -.->|身份 + 记忆| Crew
-    Crew -.->|轨迹 + 奖励| Agent
-    Agent -.->|优化策略| Crew
+    Crew -.->|Capability definition| ID
+    ID -.->|Identity + memory| Crew
+    Crew -.->|Trajectories + rewards| Agent
+    Agent -.->|Optimized policies| Crew
 
     style Synth fill:#0969da,color:#fff,stroke:#0969da
     style Crew fill:#2da44e,color:#fff,stroke:#2da44e
@@ -355,15 +333,15 @@ graph LR
 
 | Layer | Project | Description | Repo |
 |:---|:---|:---|:---|
-| Discovery | **AI Dataset Radar** | 数据集竞争情报、趋势分析 | [GitHub](https://github.com/liuxiaotong/ai-dataset-radar) |
-| Analysis | **DataRecipe** | 逆向分析、Schema 提取、成本估算 | [GitHub](https://github.com/knowlyr/data-recipe) |
-| Production | **DataSynth** | LLM 合成 · 智能模板 · Schema 验证 · 成本精算 | You are here |
-| Production | **DataLabel** | 零服务器标注 · LLM 预标注 · IAA 分析 | [GitHub](https://github.com/knowlyr/data-label) |
-| Quality | **DataCheck** | 规则验证、重复检测、分布分析 | [GitHub](https://github.com/knowlyr/data-check) |
-| Audit | **ModelAudit** | 蒸馏检测、模型指纹 | [GitHub](https://github.com/knowlyr/model-audit) |
-| Identity | **knowlyr-id** | 身份系统 + AI 员工运行时 | — |
-| Deliberation | **ensoul** | 对抗式多智能体协商 · 持久记忆进化 · MCP 原生 | [GitHub](https://github.com/knowlyr/ensoul) |
-| Agent Training | **knowlyr-gym** | Gymnasium 风格 RL 框架 · 过程奖励模型 · SFT/DPO/GRPO | [GitHub](https://github.com/knowlyr/knowlyr-gym) |
+| Discovery | **AI Dataset Radar** | Dataset competitive intelligence and trend tracking | [GitHub](https://github.com/liuxiaotong/ai-dataset-radar) |
+| Analysis | **DataRecipe** | Reverse analysis, schema extraction, cost estimation | [GitHub](https://github.com/knowlyr/data-recipe) |
+| Production | **DataSynth** | LLM synthesis, auto-detected templates, schema validation, cost estimation | You are here |
+| Production | **DataLabel** | Serverless annotation, LLM pre-labeling, IAA analysis | [GitHub](https://github.com/knowlyr/data-label) |
+| Quality | **DataCheck** | Rule validation, duplicate detection, distribution analysis | [GitHub](https://github.com/knowlyr/data-check) |
+| Audit | **ModelAudit** | Distillation detection, model fingerprinting | [GitHub](https://github.com/knowlyr/model-audit) |
+| Identity | **knowlyr-id** | Identity system + AI employee runtime | — |
+| Deliberation | **ensoul** | Structured dialectical deliberation, persistent memory, MCP-native | [GitHub](https://github.com/knowlyr/ensoul) |
+| Agent Training | **knowlyr-gym** | Gymnasium-style RL framework, process reward models, SFT/DPO/GRPO | [GitHub](https://github.com/knowlyr/knowlyr-gym) |
 
 ---
 
@@ -372,21 +350,21 @@ graph LR
 ```bash
 git clone https://github.com/knowlyr/data-synth.git
 cd data-synth
-pip install -e ".[all,dev]"
+pip install -e ".[dev,mcp]" "mcp>=1.0,<2.0"
 pytest
 ```
 
-**CI**: GitHub Actions，Python 3.10+。Tag push 自动发布 PyPI + GitHub Release。
+CI runs on GitHub Actions across Python 3.10–3.13. Tag pushes publish to PyPI and GitHub Releases automatically.
 
 ---
 
 ## References
 
-- **Self-Instruct** — Wang, Y. et al., 2023. *Self-Instruct: Aligning LM with Self-Generated Instructions.* [arXiv:2212.10560](https://arxiv.org/abs/2212.10560) — 自指令生成方法
-- **Alpaca** — Taori, R. et al., 2023. *Stanford Alpaca: An Instruction-following LLaMA Model.* — 种子数据驱动的合成指令生成
-- **WizardLM** — Xu, C. et al., 2023. *WizardLM: Empowering Large Language Models to Follow Complex Instructions.* [arXiv:2304.12244](https://arxiv.org/abs/2304.12244) — 指令进化方法
-- **UltraFeedback** — Cui, G. et al., 2023. *UltraFeedback: Boosting LMs with High-quality Feedback.* — 偏好数据合成
-- **Constitutional AI** — Bai, Y. et al., 2022. *Constitutional AI: Harmlessness from AI Feedback.* [arXiv:2212.08073](https://arxiv.org/abs/2212.08073) — AI 反馈驱动的数据质量
+- **Self-Instruct** — Wang, Y. et al., 2023. *Self-Instruct: Aligning LM with Self-Generated Instructions.* [arXiv:2212.10560](https://arxiv.org/abs/2212.10560)
+- **Alpaca** — Taori, R. et al., 2023. *Stanford Alpaca: An Instruction-following LLaMA Model.*
+- **WizardLM** — Xu, C. et al., 2023. *WizardLM: Empowering Large Language Models to Follow Complex Instructions.* [arXiv:2304.12244](https://arxiv.org/abs/2304.12244)
+- **UltraFeedback** — Cui, G. et al., 2023. *UltraFeedback: Boosting LMs with High-quality Feedback.*
+- **Constitutional AI** — Bai, Y. et al., 2022. *Constitutional AI: Harmlessness from AI Feedback.* [arXiv:2212.08073](https://arxiv.org/abs/2212.08073)
 
 ---
 
