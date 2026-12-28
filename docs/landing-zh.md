@@ -12,9 +12,9 @@
 
 <p><em>种子驱动的合成数据引擎——自动模板检测、并发生成、Schema 验证、精确成本估算</em></p>
 
-<a href="https://github.com/liuxiaotong/data-synth">GitHub</a> ·
-<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a> ·
-<a href="https://knowlyr.com">knowlyr.com</a>
+<a href="https://knowlyr.com/opensource/data-synth.html">官网介绍</a> ·
+<a href="https://github.com/knowlyr/data-synth">GitHub</a> ·
+<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a>
 
 </div>
 
@@ -86,7 +86,7 @@ graph LR
 
 ## 生态系统
 
-DataSynth 是 **knowlyr** 数据基础设施的一部分：
+DataSynth 是 **Knowlyr（集识光年）** 数据基础设施的一部分：
 
 | 层 | 项目 | 职责 |
 |:---|:---|:---|
@@ -99,9 +99,10 @@ DataSynth 是 **knowlyr** 数据基础设施的一部分：
 
 <div align="center">
 <br/>
-<a href="https://github.com/liuxiaotong/data-synth">GitHub</a> ·
-<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a> ·
-<a href="https://knowlyr.com">knowlyr.com</a>
+<a href="https://knowlyr.com/opensource/data-synth.html">官网介绍</a> ·
+<a href="https://github.com/knowlyr/data-synth">GitHub</a> ·
+<a href="https://pypi.org/project/knowlyr-datasynth/">PyPI</a>
 <br/><br/>
-<sub><a href="https://github.com/liuxiaotong">knowlyr</a> — LLM 驱动的合成数据生成引擎，质量-多样性优化</sub>
+<sub>DataSynth — LLM 驱动的合成数据生成引擎，质量-多样性优化</sub><br/>
+<sub>Built by <a href="https://github.com/knowlyr">Knowlyr（集识光年）</a> · <a href="https://knowlyr.com">knowlyr.com</a> · <a href="https://knowlyrlab.com">Seven Eighths Lab</a></sub>
 </div>
